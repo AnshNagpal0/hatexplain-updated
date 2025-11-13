@@ -1,5 +1,10 @@
-from transformers.modeling_bert import *
+from transformers.models.bert.modeling_bert import *
 from .utils import masked_cross_entropy
+import torch
+import torch.nn as nn
+from torch.nn import CrossEntropyLoss
+
+
 
 
 class SC_weighted_BERT(BertPreTrainedModel):

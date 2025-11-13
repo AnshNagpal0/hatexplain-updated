@@ -1,39 +1,35 @@
-### This is run when you want to select the parameters from the parameters file
-import transformers 
 import torch
 import neptune
 from knockknock import slack_sender
-from transformers import *
-import glob 
-from transformers import BertTokenizer
-from transformers import BertForSequenceClassification, AdamW, BertConfig
+from transformers import BertTokenizer, BertForSequenceClassification, BertConfig
+from transformers import get_linear_schedule_with_warmup
+# from transformers.optimization import AdamW
+from torch.optim import AdamW
+import glob
 import random
 import pandas as pd
-from transformers import BertTokenizer
-from Models.utils import masked_cross_entropy,fix_the_random,format_time,save_normal_model,save_bert_model
-from sklearn.metrics import accuracy_score,f1_score
+from Models.utils import masked_cross_entropy, fix_the_random, format_time, save_normal_model, save_bert_model
+from sklearn.metrics import accuracy_score, f1_score, roc_auc_score, recall_score, precision_score
 from tqdm import tqdm
 from TensorDataset.datsetSplitter import createDatasetSplit
 from TensorDataset.dataLoader import combine_features
-from Preprocess.dataCollect import collect_data,set_name
-from sklearn.metrics import accuracy_score,f1_score,roc_auc_score,recall_score,precision_score
+from Preprocess.dataCollect import collect_data, set_name
 import matplotlib.pyplot as plt
 import time
 import os
-from transformers import BertTokenizer
 import GPUtil
 from sklearn.utils import class_weight
 import json
 from Models.bertModels import *
 from Models.otherModels import *
 import sys
-import time
 from waiting import wait
 from sklearn.preprocessing import LabelEncoder
 import numpy as np
 import threading
 import argparse
 import ast
+
 
 
 
@@ -206,7 +202,8 @@ def train_model(params,device):
 #         print(y_test)
         encoder = LabelEncoder()
         encoder.classes_ = np.load(params['class_names'],allow_pickle=True)
-        params['weights']=class_weight.compute_class_weight('balanced',np.unique(y_test),y_test).astype('float32') 
+        # params['weights']=class_weight.compute_class_weight('balanced',np.unique(y_test),y_test).astype('float32') 
+        params['weights'] = class_weight.compute_class_weight(class_weight='balanced', classes=np.unique(y_test), y=y_test).astype('float32')
         #params['weights']=np.array([len(y_test)/y_test.count(encoder.classes_[0]),len(y_test)/y_test.count(encoder.classes_[1]),len(y_test)/y_test.count(encoder.classes_[2])]).astype('float32') 
         
         
@@ -219,7 +216,11 @@ def train_model(params,device):
     model=select_model(params,embeddings)
     
     if(params["device"]=='cuda'):
-        model.cuda()
+        if torch.cuda.is_available():
+            model = model.cuda()
+        else:
+            model = model.cpu()
+
     optimizer = AdamW(model.parameters(),
                   lr = params['learning_rate'], # args.learning_rate - default is 5e-5, our notebook had 2e-5
                   eps = params['epsilon'] # args.adam_epsilon  - default is 1e-8.
